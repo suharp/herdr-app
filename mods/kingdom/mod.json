@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "title": "Kingdom",
+  "palette": [
+    { "title": "Open HerdR Kingdom", "command": "tab.new", "args": { "mod": "kingdom", "name": "Kingdom" }, "words": "spaces agents dashboard castle" }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "root",
+  "type": "column",
+  "title": "Kingdom",
+  "background": "#9be07a",
+  "children": [
+    { "id": "kingdom", "type": "block", "content": { "mod": "kingdom" } }
+  ]
+}
