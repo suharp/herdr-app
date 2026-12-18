@@ -12,8 +12,9 @@ import {
 import { ICONS } from "./icons.js";
 import { STATUS, NAV_W, buildModel, totals, layoutWorld, slotPos, ago, dur, bytes, diffEvents, eventState } from "./model.js";
 import { demoRaw } from "./demo.js";
+import { envTheme, phaseAt, weatherClass } from "./env.js";
 
-const V = "v1";
+const V = "v2";
 const UI = { ink: INK, muted: "#8a7a92", paper: "#fff8ef", card: "#fffdf8", line: "#eadcf0", grass: "#9be07a" };
 const SECTIONS = [
   { id: "kingdom", label: "Kingdom", icon: "castle" },
@@ -103,6 +104,68 @@ export default class Kingdom extends View {
     cx.spawn(async (cx) => { await this.fetchUsage(); cx.notify(); });
     cx.timer.every(15000, (cx) => cx.spawn(async (cx) => { await this.fetchUsage(); cx.notify(); }));
     cx.timer.every(300000, (cx) => cx.spawn(async (cx) => { await this.measure(); cx.notify(); }));
+    // time of day + weather
+    this.weather = { code: null, sun: null, at: 0 };
+    this.env = { phase: phaseAt(Date.now()), wx: "clear" };
+    cx.spawn(async (cx) => { await this.updateEnv(true); cx.notify(); });
+    cx.timer.every(20000, (cx) => cx.spawn(async (cx) => { if (await this.updateEnv(false)) cx.notify(); }));
+  }
+
+  // ----- time of day + weather -----
+  // Phase comes from the clock (sunrise/sunset once the weather is known). Weather comes from Open-Meteo
+  // (no key) every 20 min. Location: kingdom-cache/location.json {"lat":..,"lon":..}; if missing it is looked
+  // up once from the IP address and saved there, so you can edit it. For testing, kingdom-cache/env-override.json
+  // can hold {"phase":"night","wx":"rain"} (phase: dawn|day|dusk|night, wx: clear|cloudy|fog|rain|storm|snow).
+  async location() {
+    const f = `${appHome()}/kingdom-cache/location.json`;
+    try { const j = JSON.parse(await readFile(f, "utf8")); if (typeof j.lat === "number" && typeof j.lon === "number") return j; } catch (_) {}
+    let loc = { lat: -6.2, lon: 106.8 }; // Jakarta when nothing else works
+    try {
+      const r = await exec("curl", ["-s", "-m", "8", "https://ipwho.is/"], { timeout: 12000 });
+      const j = JSON.parse(r.stdout);
+      if (j.success !== false && typeof j.latitude === "number") loc = { lat: j.latitude, lon: j.longitude, city: j.city };
+    } catch (_) {}
+    try { await fs.mkdir(`${appHome()}/kingdom-cache`, { recursive: true }); await fs.writeFile(f, JSON.stringify(loc, null, 2)); } catch (_) {}
+    return loc;
+  }
+  async fetchWeather() {
+    try {
+      const { lat, lon } = await this.location();
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=1`;
+      const r = await exec("curl", ["-s", "-m", "10", url], { timeout: 14000 });
+      const j = JSON.parse(r.stdout);
+      const rise = Date.parse(j.daily?.sunrise?.[0]), set = Date.parse(j.daily?.sunset?.[0]);
+      this.weather = { code: j.current?.weather_code ?? null, sun: rise && set ? { rise, set } : null, at: Date.now() };
+    } catch (e) { console.log("kingdom weather", String(e)); this.weather.at = Date.now() - 1000 * 60 * 15; } // retry in ~5 min
+  }
+  async updateEnv(first) {
+    if (first || Date.now() - this.weather.at > 20 * 60000) await this.fetchWeather();
+    let ov = {};
+    try { ov = JSON.parse(await readFile(`${appHome()}/kingdom-cache/env-override.json`, "utf8")); } catch (_) {}
+    const sun = this.weather.sun && Math.abs(this.weather.sun.rise - Date.now()) < 36 * 3600e3 ? this.weather.sun : null;
+    const next = { phase: ov.phase || phaseAt(Date.now(), sun), wx: ov.wx || weatherClass(this.weather.code) };
+    const changed = next.phase !== this.env.phase || next.wx !== this.env.wx;
+    this.env = next;
+    return changed;
+  }
+  // falling rain / snow over the whole window (not the scrolling world)
+  weatherLayer(T) {
+    const n = T.rain || T.snow;
+    if (!n) return null;
+    const { width: W, height: H } = this.size;
+    const layer = div().absolute().left(NAV_W).top(0).right(0).bottom(0).overflow_hidden();
+    const w = Math.max(200, W - NAV_W);
+    for (let i = 0; i < n; i++) {
+      const x = Math.round(((i * 7919) % 1000) / 1000 * w);
+      if (T.rain) {
+        const period = 520 + ((i * 53) % 380);
+        layer.child(div().absolute().left(x).top(-20).w(2).h(14 + (i % 3) * 4).rounded_full().bg(T.phase === "night" ? "#a8c4ffb0" : "#8fb4e8c0").loop("top", { from: -24, to: H, period }));
+      } else {
+        const period = 5000 + ((i * 331) % 4000), d = 3 + (i % 3);
+        layer.child(div().absolute().left(x).top(-10).w(d).h(d).rounded_full().bg("#ffffffe0").loop("top", { from: -10, to: H, period }));
+      }
+    }
+    return layer;
   }
 
   // ----- data -----
@@ -400,11 +463,13 @@ export default class Kingdom extends View {
     const w = L.worldW, W = q(w, 40);
     const bands = L.rowsInfo.map((r) => ({ y: Math.round(r.y + L.bldH + 2 * L.s), h: Math.round(r.agentRows * L.slotH + 44 * L.s) }));
     const gKey = `gr-${W}-${Math.round(L.worldH)}-${bands.map((b) => b.y + "x" + b.h).join("_")}`;
-    const root = div().relative().w(w).h(L.worldH).bg(UI.grass);
-    root.child(this.img(`bd-${W}-${q(L.backdropH, 10)}`, () => backdropSVG(W, q(L.backdropH, 10)), w, L.backdropH).absolute().left(0).top(0));
+    const T = envTheme(this.env);
+    const root = div().relative().w(w).h(L.worldH).bg(T.grass);
+    root.child(this.img(`bd-${W}-${q(L.backdropH, 10)}-${T.key}`, () => backdropSVG(W, q(L.backdropH, 10), this.env), w, L.backdropH).absolute().left(0).top(0));
     root.child(this.img(gKey, () => groundSVG(W, Math.round(L.worldH), bands), w, L.worldH).absolute().left(0).top(0));
-    root.child(this.img(`ft-${W}-${L.footerH}`, () => footerSVG(W, L.footerH), w, L.footerH).absolute().left(0).top(L.footerY));
+    root.child(this.img(`ft-${W}-${L.footerH}-${T.river[0].slice(1)}`, () => footerSVG(W, L.footerH, this.env), w, L.footerH).absolute().left(0).top(L.footerY));
     for (const el of this.worldItems(model, L)) root.child(el);
+    if (T.tint[1] > 0.005) root.child(div().absolute().left(0).top(0).w(w).h(L.worldH).bg(T.tint[0] + Math.round(T.tint[1] * 255).toString(16).padStart(2, "0")));
     return root;
   }
 
@@ -669,10 +734,12 @@ export default class Kingdom extends View {
     this.trackAgents(model);
     const T = totals(model, this.disk);
     const L = layoutWorld(model, this.size.width, this.size.height);
-    const root = div().id("kingdom-root").relative().size_full().overflow_hidden().bg(UI.grass).on_size_change((size, cx) => { this.size = size; cx.notify(); });
+    const root = div().id("kingdom-root").relative().size_full().overflow_hidden().bg(envTheme(this.env).grass).on_size_change((size, cx) => { this.size = size; cx.notify(); });
     if (this.section === "kingdom") {
       root.child(div().id("world").absolute().left(NAV_W).top(0).right(0).bottom(0).overflow_y_scrollbar().child(this.world(model, L)));
       if (!model.length) root.child(div().absolute().left(NAV_W + 40).top(220).p(20).rounded(16).bg("#fffdf8").text_size(14).text_color(UI.ink).child("The kingdom is empty. Create a space in HerdR and a building will appear."));
+      const wl = this.weatherLayer(envTheme(this.env));
+      if (wl) root.child(wl);
       root.child(this.mascot(T)).child(this.activityPanel());
     } else if (this.section === "spaces") root.child(this.page("Spaces", "Every space in HerdR is a building.", this.spacesPage(model)));
     else if (this.section === "agents") root.child(this.page("Agents", "Everyone who lives in the kingdom.", this.agentsPage(model)));

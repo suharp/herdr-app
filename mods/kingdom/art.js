@@ -2,6 +2,8 @@
 // Everything is derived from a theme (colors) and a seed (small variations), so the same
 // space or agent always draws the same.
 
+import { envTheme } from "./env.js";
+
 export const INK = "#5a3d5c";
 
 // ---------- determinism ----------
@@ -205,7 +207,7 @@ export function buildingSVG(theme, seed = 0) {
 
 // ---------- characters ----------
 // 120 x 150. Face is shared; headwear, outfit, accessory and prop vary by seed.
-export const HEADWEAR = ["hood", "catears", "dino", "helmet", "wizard", "crown", "beanie", "robot"];
+export const HEADWEAR = ["hood", "catears", "dino", "helmet", "fairy", "crown", "beanie", "robot"];
 export function characterSVG(look) {
   // look: { seed, primary, secondary, skin, status: working|idle|waiting|failed, done }
   const r = rng(look.seed);
@@ -218,12 +220,18 @@ export function characterSVG(look) {
   const defs = `
     <radialGradient id="face" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="${fur}"/></radialGradient>
     <linearGradient id="cloth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${L}"/><stop offset="1" stop-color="${P}"/></linearGradient>
-    <linearGradient id="hat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${L}"/><stop offset="1" stop-color="${D}"/></linearGradient>`;
+    <linearGradient id="hat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${L}"/><stop offset="1" stop-color="${D}"/></linearGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e4f8ff" stop-opacity=".95"/><stop offset=".55" stop-color="#f3e2ff" stop-opacity=".9"/><stop offset="1" stop-color="#ffd6ec" stop-opacity=".9"/></linearGradient>`;
   let b = "";
   b += `<ellipse cx="60" cy="140" rx="30" ry="6" fill="#5a3d5c" opacity=".22"/>`;
   // back items
-  if (cape) b += `<path d="M36 78 Q18 112 28 136 Q60 128 92 136 Q102 112 84 78 Z" fill="${D}" ${st(2.8)}/>`;
-  if (pack) b += `<rect x="78" y="86" width="20" height="28" rx="7" fill="${S}" ${st(2.6)}/>`;
+  if (head === "fairy") {
+    const wing = `<path d="M44 90 C22 90 -2 68 6 40 C12 24 38 36 46 70 Z" fill="url(#wing)" ${st(2.6)}/><path d="M44 98 C28 100 12 112 18 126 C32 130 46 114 48 102 Z" fill="url(#wing)" ${st(2.6)}/><path d="M42 86 C28 78 16 62 12 46 M42 100 C32 106 24 114 22 122" fill="none" stroke="#ffffff" stroke-width="2" opacity=".85" stroke-linecap="round"/>`;
+    b += wing + `<g transform="translate(120 0) scale(-1 1)">${wing}</g>`;
+    b += `<path d="M8 22 l2.4 6 l6 2.4 l-6 2.4 l-2.4 6 l-2.4 -6 l-6 -2.4 l6 -2.4 Z M112 96 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 Z" fill="#fff3a6" ${st(1.4)}/>`;
+  }
+  if (cape && head !== "fairy") b += `<path d="M36 78 Q18 112 28 136 Q60 128 92 136 Q102 112 84 78 Z" fill="${D}" ${st(2.8)}/>`;
+  if (pack && head !== "fairy") b += `<rect x="78" y="86" width="20" height="28" rx="7" fill="${S}" ${st(2.6)}/>`;
   if (head === "dino" || head === "hood") b += "";
   // legs
   b += `<path d="M44 118 v14 q0 6 6 6 h8 q4 0 4 -5 v-15 Z" fill="${S}" ${st(2.6)}/><path d="M62 118 v14 q0 6 6 6 h8 q6 0 6 -6 v-14 Z" fill="${S}" ${st(2.6)}/>`;
@@ -286,12 +294,26 @@ export function characterSVG(look) {
     if (head === "hood") b += `<path d="M22 62 C20 24 44 12 60 12 C78 12 100 26 98 62 C96 86 80 98 60 98 C40 98 24 86 22 62 Z" fill="url(#hat)" ${st(3)}/><path d="M32 22 L26 4 L46 16 Z M88 22 L94 4 L74 16 Z" fill="${P}" ${st(2.8)}/>`;
     if (head === "dino") b += `<path d="M20 64 C18 26 42 12 60 12 C80 12 102 28 100 64 C98 90 80 100 60 100 C40 100 22 90 20 64 Z" fill="${P}" ${st(3)}/><path d="M44 14 L50 2 L56 13 M58 12 L64 0 L70 12 M72 14 L78 4 L82 18" fill="${L}" ${st(2.4)}/><circle cx="38" cy="22" r="8" fill="${fur}" ${st(2.4)}/><circle cx="82" cy="22" r="8" fill="${fur}" ${st(2.4)}/><circle cx="38" cy="22" r="3.4" fill="${INK}"/><circle cx="82" cy="22" r="3.4" fill="${INK}"/>`;
     if (head === "catears") b += earsCat;
+    if (head === "fairy") {
+      const hair = look.hair || shade(P, -0.08);
+      b += `<path d="M28 56 L9 46 L27 76 Z M92 56 L111 46 L93 76 Z" fill="${fur}" ${st(2.6)}/>`;
+      b += `<path d="M24 64 C20 26 44 14 60 14 C78 14 100 26 96 64 C98 84 92 98 84 100 L74 90 L46 90 L36 100 C28 98 22 84 24 64 Z" fill="${hair}" ${st(3)}/>`;
+      b += `<circle cx="60" cy="13" r="10" fill="${hair}" ${st(3)}/><path d="M53 10 q7 -6 13 0" fill="none" stroke="#fff" stroke-width="2.6" opacity=".45" stroke-linecap="round"/>`;
+    }
     if (head === "helmet") b += `<rect x="12" y="46" width="14" height="28" rx="7" fill="${P}" ${st(2.8)}/><rect x="94" y="46" width="14" height="28" rx="7" fill="${P}" ${st(2.8)}/>`;
     b += faceBase;
     if (head === "hood") b += `<path d="M24 60 C24 34 42 24 60 24 C78 24 96 34 96 60 C86 44 70 40 60 40 C48 40 34 44 24 60 Z" fill="url(#hat)" ${st(3)}/>`;
     if (head === "dino") b += `<path d="M26 58 C28 38 44 28 60 28 C76 28 92 38 94 58 C84 46 72 44 60 44 C48 44 36 46 26 58 Z" fill="${P}" ${st(3)}/>`;
     if (head === "catears") b += `<path d="M38 24 Q60 14 82 24 Q86 34 82 38 Q60 30 38 38 Q34 34 38 24 Z" fill="${P}" ${st(2.4)}/><path d="M60 22 l-10 -8 l0 14 Z M60 22 l10 -8 l0 14 Z" fill="${S}" ${st(2.2)}/><circle cx="60" cy="22" r="3.6" fill="${S}" ${st(2)}/>`;
     if (head === "helmet") b += `<path d="M26 56 C26 26 42 16 60 16 C78 16 94 26 94 56 C80 42 40 42 26 56 Z" fill="url(#hat)" ${st(3)}/><path d="M42 24 C48 20 56 19 62 19" stroke="#fff" stroke-width="3.4" opacity=".5" stroke-linecap="round" fill="none"/><circle cx="60" cy="22" r="4" fill="${S}" ${st(2)}/>`;
+    if (head === "fairy") {
+      const hair = look.hair || shade(P, -0.08);
+      b += `<path d="M26 60 C28 34 44 24 60 24 C76 24 92 34 94 60 C88 50 80 38 68 36 C62 46 48 44 40 38 C34 44 28 52 26 60 Z" fill="${hair}" ${st(3)}/>`;
+      b += `<path d="M44 30 Q52 26 60 27" fill="none" stroke="#fff" stroke-width="3" opacity=".4" stroke-linecap="round"/>`;
+      b += emblem("flower", 40, 32, 9, "#ffffff") + emblem("flower", 60, 24, 10, "#ffd1e3") + emblem("flower", 80, 32, 9, "#ffffff");
+      b += emblem("star", 60, 13, 8, "#ffe27a");
+      b += `<path d="M94 78 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 Z" fill="#fff3a6" ${st(1.2)}/>`;
+    }
     if (head === "wizard") b += `<ellipse cx="60" cy="34" rx="44" ry="11" fill="${D}" ${st(3)}/><path d="M34 34 C40 16 52 6 74 -6 C70 8 82 20 86 34 Q60 42 34 34 Z" fill="url(#hat)" ${st(3)}/><path d="M36 30 Q60 38 84 30" fill="none" stroke="${S}" stroke-width="6" stroke-linecap="round"/>${emblem("star", 62, 14, 8, "#ffe27a")}`;
     if (head === "crown") b += "";
     if (head === "crown") b += `<path d="M36 34 L34 14 L46 24 L60 8 L74 24 L86 14 L84 34 Q60 42 36 34 Z" fill="#ffd35c" ${st(3)}/><circle cx="60" cy="14" r="3.4" fill="${P}" ${st(2)}/><circle cx="40" cy="22" r="2.6" fill="${P}" ${st(1.8)}/><circle cx="80" cy="22" r="2.6" fill="${P}" ${st(1.8)}/>`;
@@ -354,22 +376,27 @@ export function fountainSVG() {
     <circle cx="114" cy="124" r="3" fill="#fff" opacity=".8"/><circle cx="188" cy="120" r="3" fill="#fff" opacity=".8"/>`, defs);
 }
 export function mascotSVG() {
-  return characterSVG({ seed: 7, primary: "#a468e8", secondary: "#ffd35c", status: "idle", headwear: 4, prop: 1 });
+  return characterSVG({ seed: 7, primary: "#ff8fb8", secondary: "#fff09a", hair: "#a468e8", status: "idle", headwear: 4, prop: 1 });
 }
 
 export function buildingEmblem(seed) { const r = rng(seed); return EMBLEMS[Math.floor(r() * EMBLEMS.length)]; }
 export function emblemSVG(kind, fill) { return svgDoc(40, 40, emblem(kind, 20, 20, 30, fill)); }
 
 // ---------- world layers (sized to the world, regenerated per width bucket) ----------
-export function backdropSVG(w, h) {
+export function backdropSVG(w, h, env) {
+  const T = envTheme(env);
   const r = rng(w * 31 + h);
-  const defs = `<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc8f8"/><stop offset=".7" stop-color="#d4efff"/><stop offset="1" stop-color="#f4fbff"/></linearGradient>
-    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9be07a" stop-opacity="0"/><stop offset="1" stop-color="#9be07a"/></linearGradient>
+  const defs = `<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T.sky[0]}"/><stop offset=".7" stop-color="${T.sky[1]}"/><stop offset="1" stop-color="${T.sky[2]}"/></linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T.grass}" stop-opacity="0"/><stop offset="1" stop-color="${T.grass}"/></linearGradient>
     <linearGradient id="mt1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c4cffa"/><stop offset="1" stop-color="#dfe6fc"/></linearGradient>
     <linearGradient id="mt2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8dca4"/><stop offset="1" stop-color="#c8ecc0"/></linearGradient>`;
-  let b = `<rect width="${w}" height="${h}" fill="url(#sky)"/><circle cx="${w * 0.82}" cy="70" r="46" fill="#fff6c8" opacity=".75"/><circle cx="${w * 0.82}" cy="70" r="30" fill="#fff3a6"/>`;
-  const cloud = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" fill="#fff" stroke="#e4f1fb" stroke-width="2"><ellipse cx="0" cy="0" rx="46" ry="16"/><circle cx="-18" cy="-12" r="16"/><circle cx="6" cy="-20" r="21"/><circle cx="28" cy="-9" r="14"/></g>`;
-  for (let x = 40; x < w; x += 260 + r() * 140) b += cloud(x, 40 + r() * 90, 0.8 + r() * 0.7);
+  let b = `<rect width="${w}" height="${h}" fill="url(#sky)"/>`;
+  if (T.stars) for (let i = 0; i < w / 14; i++) { const x = r() * w, y = r() * h * 0.5, z = 0.8 + r() * 1.8; b += `<circle cx="${x}" cy="${y}" r="${z}" fill="#fff" opacity="${0.5 + r() * 0.5}"/>`; }
+  if (T.sun) { const { x, y, c, g, dim } = T.sun; b += `<circle cx="${w * x}" cy="${y}" r="46" fill="${g}" opacity="${0.75 * (1 - dim)}"/><circle cx="${w * x}" cy="${y}" r="30" fill="${c}" opacity="${1 - dim}"/>`; }
+  if (T.moon) { const { x, y, dim } = T.moon; b += `<circle cx="${w * x}" cy="${y}" r="50" fill="#cfd8ff" opacity="${0.18 * (1 - dim)}"/><circle cx="${w * x}" cy="${y}" r="28" fill="#fff8dc" opacity="${1 - dim}"/><circle cx="${w * x - 9}" cy="${y - 6}" r="5" fill="#e8dfb8" opacity="${1 - dim}"/><circle cx="${w * x + 8}" cy="${y + 8}" r="3.4" fill="#e8dfb8" opacity="${1 - dim}"/>`; }
+  const cloud = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" fill="${T.clouds.fill}" stroke="${T.clouds.stroke}" stroke-width="2"><ellipse cx="0" cy="0" rx="46" ry="16"/><circle cx="-18" cy="-12" r="16"/><circle cx="6" cy="-20" r="21"/><circle cx="28" cy="-9" r="14"/></g>`;
+  const step = 260 / T.clouds.n;
+  for (let x = 40; x < w; x += step + r() * step * 0.55) b += cloud(x, 40 + r() * 90, 0.8 + r() * 0.7);
   // mountains
   let m1 = `M0 ${h * 0.62}`;
   for (let x = 0; x <= w; x += 140) m1 += ` L${x + 70} ${h * (0.24 + r() * 0.2)} L${x + 140} ${h * 0.62}`;
@@ -395,6 +422,7 @@ export function backdropSVG(w, h) {
     b += `<circle cx="${x}" cy="${y}" r="${rad}" fill="${r() > 0.5 ? "#6cc860" : "#58b64e"}" ${st(2.4)}/>`;
   }
   b += `<rect y="${h - 70}" width="${w}" height="70" fill="url(#fade)"/>`;
+  if (T.veil) b += `<rect width="${w}" height="${h}" fill="${T.veil[0]}" opacity="${T.veil[1]}"/>`;
   return svgDoc(w, h, b, defs);
 }
 
@@ -417,9 +445,10 @@ export function groundSVG(w, h, bands) {
   return svgDoc(w, h, b);
 }
 
-export function footerSVG(w, h) {
+export function footerSVG(w, h, env) {
+  const T = envTheme(env);
   const r = rng(w * 13 + h);
-  const defs = `<linearGradient id="riv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fdcff"/><stop offset="1" stop-color="#4fb3f0"/></linearGradient>`;
+  const defs = `<linearGradient id="riv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T.river[0]}"/><stop offset="1" stop-color="${T.river[1]}"/></linearGradient>`;
   const ry = h * 0.5;
   let b = `<path d="M0 ${ry} Q${w * 0.25} ${ry - 12} ${w * 0.5} ${ry} T${w} ${ry} V${h} H0 Z" fill="#cdbfae" ${st(3)}/>`;
   for (let x = 0; x < w; x += 46) b += `<path d="M${x} ${ry + 2} v14" stroke="#b09c88" stroke-width="2" opacity=".8"/>`;
