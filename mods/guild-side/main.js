@@ -33,7 +33,7 @@ export default class GuildSide extends View {
   init(_p, cx) {
     this.prev = null; this.born = {}; this.ghosts = []; this.usage = null;
     // Claude Code usage comes from its local session logs. Refreshed once a minute.
-    const load = async () => { try { const r = await exec("python3", ["-I", `${appHome()}/mods/guild-side/usage.py`], { timeout: 20000 }); this.usage = JSON.parse(r.stdout); this.usage.limits = await limits(); setShared("guild.usage", this.usage); cx.notify(); } catch (_e) { /* keep the last numbers */ } };
+    const load = async () => { try { const r = await exec("python3", ["-I", `${appHome()}/mods/guild-side/usage.py`], { timeout: 20000 }); this.usage = JSON.parse(r.stdout); this.usage.limits = this.keepLimits(await limits()); setShared("guild.usage", this.usage); cx.notify(); } catch (_e) { /* keep the last numbers */ } };
     load(); cx.timer.every(60000, load);
     // Only ticks while a join/leave animation is playing.
     cx.timer.every(120, (cx2) => { const now = Date.now(); if (this.ghosts.length || Object.values(this.born).some((t) => now - t < 2400)) cx2.notify(); });
@@ -53,13 +53,26 @@ export default class GuildSide extends View {
       .on_click((e, cx) => { cx.stop_propagation(); fn(); }).child(glyph);
   }
 
+  // Claude Code sometimes leaves a window out when it refreshes its status line. Keep the last good value until that window resets.
+  keepLimits(lim) {
+    this.lastLim ??= {};
+    const out = { at: lim?.at ?? 0, five_hour: lim?.five_hour ?? null, seven_day: lim?.seven_day ?? null };
+    for (const k of ["five_hour", "seven_day"]) {
+      const x = out[k];
+      if (typeof x?.used_percentage === "number") this.lastLim[k] = x;
+      else if (this.lastLim[k] && this.lastLim[k].resets_at * 1000 > Date.now()) out[k] = { ...this.lastLim[k], kept: true };
+      else out[k] = null;
+    }
+    return out;
+  }
+
   usageCard() {
     const u = this.usage;
     const row = (l, v, c) => h_flex().justify_between().child(div().text_size(11).text_color(MUTED).child(l)).child(div().text_size(11).text_color(c ?? TEXT).child(v));
     if (!u) return v_flex().mx(8).mb(8).px(12).py(8).rounded(5).bg(PANEL).border(1).border_color("#2a2536").child(div().text_size(11).font_bold().text_color(GOLD).child("Claude Code usage")).child(div().text_size(11).text_color(MUTED).child("Reading session logs…"));
     const max = Math.max(1, ...u.days), win = sum(u.window);
     const lim = u.limits;
-    const meter = (label, x) => !x || typeof x.used_percentage !== "number" ? null : v_flex().gap(2)
+    const meter = (label, x) => !x || typeof x.used_percentage !== "number" ? v_flex().gap(2).child(h_flex().justify_between().child(div().text_size(11).text_color(MUTED).child(label)).child(div().text_size(12).text_color(MUTED).child("—"))).child(div().text_size(9).text_color("#6e6985").child("no window active · starts with your next message")) : v_flex().gap(2)
       .child(h_flex().justify_between().child(div().text_size(11).text_color(MUTED).child(label))
         .child(div().text_size(12).font_bold().text_color(pctColor(x.used_percentage)).child(`${Math.round(x.used_percentage)}%`)))
       .child(div().h(6).rounded(3).bg("#2a2536").overflow_hidden().child(div().h(6).rounded(3).bg(pctColor(x.used_percentage)).w(Math.max(3, Math.round(2.0 * Math.min(100, x.used_percentage))))))
@@ -67,7 +80,7 @@ export default class GuildSide extends View {
     return v_flex().id("gs-usage").cursor_pointer().tooltip("Click for the full breakdown").hover((e) => e.bg("#241f30")).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => openUsage()).mx(8).mb(8).px(12).py(8).gap(4).rounded(5).bg(PANEL).border(1).border_color("#2a2536")
       .child(h_flex().justify_between().child(div().text_size(11).font_bold().text_color(GOLD).child("Claude Code usage"))
         .child(div().text_size(10).text_color(MUTED).child(u.window_reset ? `resets in ${until(u.window_reset)}` : "no active window")))
-      .when(!!lim, (el) => el.children([meter("Session (5h limit)", lim.five_hour), meter("Weekly limit", lim.seven_day)].filter(Boolean)))
+      .when(!!lim, (el) => el.child(meter("Session (5h limit)", lim.five_hour)).child(meter("Weekly limit", lim.seven_day)))
       .child(row("Last 5h window", u.window_reset ? tok(win) : "0", u.window_reset ? "#f1b84a" : MUTED))
       .child(row("Today", tok(sum(u.today))))
       .child(row("7 days", tok(sum(u.week))))

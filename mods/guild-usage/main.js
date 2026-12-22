@@ -44,7 +44,7 @@ export default class GuildUsage extends View {
       .child(div().w(70).flex().justify_end().text_size(12).text_color(TEXT).child(c));
 
     return frame(v_flex().flex_1().min_h(0).gap(9)
-      .when(!!lim && [lim.five_hour, lim.seven_day].some((x) => typeof x?.used_percentage === "number"), (el) => el.child(h_flex().gap(8).children([["SESSION LIMIT (5 HOURS)", lim.five_hour], ["WEEKLY LIMIT", lim.seven_day]].filter(([, x]) => typeof x?.used_percentage === "number").map(([l, x]) => bar(l, x))))
+      .when(!!lim && [lim.five_hour, lim.seven_day].some((x) => typeof x?.used_percentage === "number"), (el) => el.child(h_flex().gap(8).children([["SESSION LIMIT (5 HOURS)", lim.five_hour], ["WEEKLY LIMIT", lim.seven_day]].map(([l, x]) => typeof x?.used_percentage === "number" ? bar(l, x) : v_flex().flex_1().gap(5).p(12).rounded(5).bg(PANEL).border(1).border_color(LINE).child(div().text_size(10).text_color(MUTED).child(l)).child(div().text_size(26).font_bold().text_color(MUTED).child("—")).child(div().text_size(10).text_color(MUTED).child("no window active yet")))))
         .child(div().text_size(9).text_color("#6e6985").child(`Same numbers as /usage. Updated ${span(lim.at, Date.now() / 1000)} ago, each time Claude Code refreshes its status line.`)))
       .child(h_flex().gap(8)
         .child(this.stat("5-HOUR WINDOW", w.msgs ? tok(total(w)) : "0", u.window_reset ? `resets in ${until(u.window_reset)}` : "no active window", "#f1b84a"))
