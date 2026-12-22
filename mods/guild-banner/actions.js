@@ -25,3 +25,7 @@ export function clickAgent(a, e) {
 export function openUsage() {
   openOverlay({ mod: "guild-usage", kind: "dialog", width: 560, height: 660 });
 }
+
+export function openParty() {
+  openOverlay({ mod: "guild-party", kind: "dialog", width: 540, height: 600 });
+}

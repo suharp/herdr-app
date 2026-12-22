@@ -1,8 +1,8 @@
 import { View, div, image } from "gpui-kit";
-import { h_flex, v_flex } from "gpui-base";
+import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, spaces, run, setAgentOrder, props, exec, setShared, appHome, readTextFile } from "herdr";
 import { ROLES, ART, roleFor } from "./roles.js";
-import { clickAgent, openProfile, openSpace, openUsage, dbl } from "./actions.js";
+import { clickAgent, openProfile, openSpace, openUsage, openParty, dbl } from "./actions.js";
 
 const GOLD = "#e0b24a", GOLD_D = "#a8812f", INK = "#14121c", PANEL = "#1c1926", TEXT = "#f3ecd8", MUTED = "#a9a3b8";
 const STATUS = { working: "#f1b84a", blocked: "#ff6a5a", done: "#6ad28a", idle: "#8f94ab" };
@@ -31,6 +31,7 @@ const ago = (ms) => {
 
 export default class GuildSide extends View {
   init(_p, cx) {
+    this.scroll = ScrollHandle.new();
     this.prev = null; this.born = {}; this.ghosts = []; this.usage = null;
     // Claude Code usage comes from its local session logs. Refreshed once a minute.
     const load = async () => { try { const r = await exec("python3", ["-I", `${appHome()}/mods/guild-side/usage.py`], { timeout: 20000 }); this.usage = JSON.parse(r.stdout); this.usage.limits = this.keepLimits(await limits()); setShared("guild.usage", this.usage); cx.notify(); } catch (_e) { /* keep the last numbers */ } };
@@ -81,12 +82,8 @@ export default class GuildSide extends View {
       .child(h_flex().justify_between().child(div().text_size(11).font_bold().text_color(GOLD).child("Claude Code usage"))
         .child(div().text_size(10).text_color(MUTED).child(u.window_reset ? `resets in ${until(u.window_reset)}` : "no active window")))
       .when(!!lim, (el) => el.child(meter("Session (5h limit)", lim.five_hour)).child(meter("Weekly limit", lim.seven_day)))
-      .child(row("Last 5h window", u.window_reset ? tok(win) : "0", u.window_reset ? "#f1b84a" : MUTED))
-      .child(row("Today", tok(sum(u.today))))
-      .child(row("7 days", tok(sum(u.week))))
-      .child(row("Messages today", `${u.today.msgs}`))
-      .child(h_flex().gap(3).items_end().h(26).pt(4).children(u.days.map((d, i) => div().flex_1().h(Math.max(2, Math.round(22 * d / max))).rounded(1).bg(i === 6 ? GOLD : "#4a4260"))))
-      .child(div().text_size(9).text_color("#6e6985").child("input + output + cache writes · cache reads not counted · click for details"));
+      .child(h_flex().justify_between().child(div().text_size(11).text_color(MUTED).child(`Today ${tok(sum(u.today))}`)).child(div().text_size(11).text_color(MUTED).child(`7 days ${tok(sum(u.week))}`)))
+      .child(div().text_size(9).text_color("#6e6985").child("click for the full breakdown"));
   }
 
   render() {
@@ -157,13 +154,15 @@ export default class GuildSide extends View {
           .child(image(`${ART}/crest.png`).w(84).h(84))
           .child(div().text_size(20).font_bold().text_color(GOLD).child("HERDR"))
           .child(div().text_size(10).text_color(MUTED).child("Adventurer's Guild")))
+      .child(v_flex().id("gs-scroll").flex_1().min_h(0).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
       .child(this.heading("♜", "Guild Territories",
         div().id("sp-new").px(6).text_size(16).text_color(GOLD).cursor_pointer().child("+")
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).tooltip("Found a new territory").on_click(() => openSpace("new"))))
       .child(v_flex().gap(3).children(sp.map(space)))
-      .child(this.heading("⚔", `Guild Party (${online})`))
-      .child(v_flex().gap(4).children(list.length || this.ghosts.length ? [...list.slice(0, 8).map(member), ...this.ghosts.map(ghost)] : [div().px(16).py(8).text_size(11).text_color(MUTED).child("No adventurers yet. Start an agent to recruit one.")]))
-      .child(div().flex_1())
+      .child(this.heading("⚔", `Guild Party (${online})`,
+        div().px(6).text_size(10).text_color(MUTED).child("grouped view ⤢")).id("gs-party-h").cursor_pointer().tooltip("Show the whole party, grouped by territory")
+        .hover((e) => e.opacity(0.85)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => openParty()))
+      .child(v_flex().gap(4).pb(6).children(list.length || this.ghosts.length ? [...list.slice(0, 12).map(member), ...this.ghosts.map(ghost)] : [div().px(16).py(8).text_size(11).text_color(MUTED).child("No adventurers yet. Start an agent to recruit one.")])))
       .child(this.usageCard())
       .child(v_flex().mx(8).mb(8).px(12).py(8).gap(4).rounded(5).bg(PANEL).border(1).border_color("#2a2536")
         .child(div().text_size(11).font_bold().text_color(GOLD).child("Guild Status"))
