@@ -59,15 +59,15 @@ export default class GuildSide extends View {
     if (!u) return v_flex().mx(8).mb(8).px(12).py(8).rounded(5).bg(PANEL).border(1).border_color("#2a2536").child(div().text_size(11).font_bold().text_color(GOLD).child("Claude Code usage")).child(div().text_size(11).text_color(MUTED).child("Reading session logs…"));
     const max = Math.max(1, ...u.days), win = sum(u.window);
     const lim = u.limits;
-    const meter = (label, x) => !x ? null : v_flex().gap(2)
+    const meter = (label, x) => !x || typeof x.used_percentage !== "number" ? null : v_flex().gap(2)
       .child(h_flex().justify_between().child(div().text_size(11).text_color(MUTED).child(label))
         .child(div().text_size(12).font_bold().text_color(pctColor(x.used_percentage)).child(`${Math.round(x.used_percentage)}%`)))
       .child(div().h(6).rounded(3).bg("#2a2536").overflow_hidden().child(div().h(6).rounded(3).bg(pctColor(x.used_percentage)).w(Math.max(3, Math.round(2.0 * Math.min(100, x.used_percentage))))))
-      .child(div().text_size(9).text_color("#6e6985").child(`resets in ${until(x.resets_at)}`));
+      .child(div().text_size(9).text_color("#6e6985").child(x.resets_at ? `resets in ${until(x.resets_at)}` : "window not started"));
     return v_flex().id("gs-usage").cursor_pointer().tooltip("Click for the full breakdown").hover((e) => e.bg("#241f30")).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => openUsage()).mx(8).mb(8).px(12).py(8).gap(4).rounded(5).bg(PANEL).border(1).border_color("#2a2536")
       .child(h_flex().justify_between().child(div().text_size(11).font_bold().text_color(GOLD).child("Claude Code usage"))
         .child(div().text_size(10).text_color(MUTED).child(u.window_reset ? `resets in ${until(u.window_reset)}` : "no active window")))
-      .when(!!lim, (el) => el.child(meter("Session (5h limit)", lim.five_hour)).child(meter("Weekly limit", lim.seven_day)))
+      .when(!!lim, (el) => el.children([meter("Session (5h limit)", lim.five_hour), meter("Weekly limit", lim.seven_day)].filter(Boolean)))
       .child(row("Last 5h window", u.window_reset ? tok(win) : "0", u.window_reset ? "#f1b84a" : MUTED))
       .child(row("Today", tok(sum(u.today))))
       .child(row("7 days", tok(sum(u.week))))

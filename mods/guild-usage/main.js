@@ -4,7 +4,7 @@ import { shared, props, closeOverlay } from "herdr";
 import { tok, total, span } from "./usage.js";
 
 const GOLD = "#e0b24a", GOLD_D = "#a8812f", INK = "#14121c", PANEL = "#1c1926", LINE = "#2a2536", TEXT = "#f3ecd8", MUTED = "#a9a3b8";
-const until = (t) => { const m = Math.max(0, Math.round((t * 1000 - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+const until = (t) => { if (!t) return "—"; const m = Math.max(0, Math.round((t * 1000 - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
 const base = (p) => (p || "—").split("/").filter(Boolean).pop() || "/";
 
 export default class GuildUsage extends View {
@@ -44,7 +44,7 @@ export default class GuildUsage extends View {
       .child(div().w(70).flex().justify_end().text_size(12).text_color(TEXT).child(c));
 
     return frame(v_flex().flex_1().min_h(0).gap(9)
-      .when(!!lim?.five_hour, (el) => el.child(h_flex().gap(8).child(bar("SESSION LIMIT (5 HOURS)", lim.five_hour)).child(bar("WEEKLY LIMIT", lim.seven_day)))
+      .when(!!lim && [lim.five_hour, lim.seven_day].some((x) => typeof x?.used_percentage === "number"), (el) => el.child(h_flex().gap(8).children([["SESSION LIMIT (5 HOURS)", lim.five_hour], ["WEEKLY LIMIT", lim.seven_day]].filter(([, x]) => typeof x?.used_percentage === "number").map(([l, x]) => bar(l, x))))
         .child(div().text_size(9).text_color("#6e6985").child(`Same numbers as /usage. Updated ${span(lim.at, Date.now() / 1000)} ago, each time Claude Code refreshes its status line.`)))
       .child(h_flex().gap(8)
         .child(this.stat("5-HOUR WINDOW", w.msgs ? tok(total(w)) : "0", u.window_reset ? `resets in ${until(u.window_reset)}` : "no active window", "#f1b84a"))
